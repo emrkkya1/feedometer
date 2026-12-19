@@ -1,0 +1,156 @@
+name: Checks and releases
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  checks:
+    name: Tests, migration and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test release detection
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
+      - name: Unit tests, version and Android lint
+        run: bash ./gradlew :core:test :app:testDebugUnitTest :app:verifyVersioning :app:lintDebug :app:lintRelease --no-daemon --console=plain
+      - name: Check group migration SQL
+        run: python3 scripts/check-group-migration.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-and-lint-reports
+          path: |
+            core/build/reports/tests/
+            app/build/reports/tests/
+            app/build/reports/lint-results-*
+
+  version:
+    name: Detect new main version
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect version bump or retry an unpublished version
+        id: version
+        env:
+          BEFORE_SHA: ${{ github.event.before || '0000000000000000000000000000000000000000' }}
+        run: python3 scripts/ci/release_version.py
+
+  apk:
+    name: Versioned Android APK
+    needs: [version]
+    if: always() && !cancelled() && (github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && needs.version.outputs.release == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Read product version
+        run: echo "VERSION=$(python3 scripts/ci/release_version.py --print-version)" >> "$GITHUB_ENV"
+      - name: Restore dedicated release key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing release signing secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/feedometer-release.p12"
+      - name: Build production-signed APK
+        if: github.event_name != 'pull_request'
+        env:
+          FEEDOMETER_KEYSTORE: ${{ runner.temp }}/feedometer-release.p12
+          FEEDOMETER_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          FEEDOMETER_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FEEDOMETER_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash ./gradlew :app:assembleRelease --no-daemon --console=plain
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
+          python3 scripts/ci/package_apk.py app/build/outputs/apk/release/app-release.apk --version "$VERSION" --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt"
+      - name: Build debug APK for pull requests (no release secrets)
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          bash ./gradlew :app:assembleDebug --no-daemon --console=plain
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/ci/package_apk.py app/build/outputs/apk/debug/app-debug.apk --version "$VERSION" --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt" --debug
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/feedometer-release.p12"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish tested release
+    needs: [version, checks, apk]
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: application-release-${{ needs.version.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: dist/release
+      - name: Verify and publish APK and checksum together
+        working-directory: dist/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum --check "feedometer-v${VERSION}.apk.sha256"
+          gh release create "v${VERSION}" "feedometer-v${VERSION}.apk" "feedometer-v${VERSION}.apk.sha256" \
+            --draft --target "$GITHUB_SHA" --title "Feedometer v${VERSION}" --generate-notes
+          gh release edit "v${VERSION}" --draft=false

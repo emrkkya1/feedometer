@@ -1,0 +1,11 @@
+Doodle Icons by Khushmeen Sidhu
+https://khushmeen.com/icons.html
+
+CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The creator releases the icon artwork under CC0 for personal and commercial
+use without required attribution. Selected icons were obtained from the SVG
+mirror at https://github.com/theJian/doodle-icons/tree/main/icons and rendered
+as local transparent PNG assets for Android. The mirror's package code is not
+included. All runtime assets are bundled; no network requests are made.

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="Feedometer">
+  <rect width="108" height="108" rx="27" fill="#1A1C1F"/>
+  <g fill="none" stroke="#68E5F5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 79a35 35 0 1 1 50 0M43 42h22M43 54h13M54 70l17-17"/>
+  </g>
+  <circle cx="54" cy="70" r="5" fill="#68E5F5"/>
+</svg>

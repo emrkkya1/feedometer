@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" role="img" aria-labelledby="title">
+  <title id="title">Feedometer concept C: Feed pause</title>
+  <rect width="108" height="108" rx="27" fill="#173F35"/>
+  <g fill="none" stroke="#E7EDCE" stroke-width="8" stroke-linecap="round">
+    <path d="M30 32h32M30 49h23M30 66h14M77 29v43a8 8 0 0 1-8 8H53"/>
+  </g>
+  <circle cx="77" cy="49" r="8" fill="#E7EDCE"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" role="img" aria-labelledby="title">
+  <title id="title">Feedometer concept B: Measured F</title>
+  <rect width="108" height="108" rx="27" fill="#173F35"/>
+  <path d="M31 80V29h44v11H43v11h25v11H43v18Z" fill="#E7EDCE"/>
+  <path d="M58 76h6m8 0h6" stroke="#E7EDCE" stroke-width="7" stroke-linecap="round"/>
+</svg>

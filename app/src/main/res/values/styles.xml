@@ -1,0 +1,14 @@
+<resources>
+    <style name="Theme.Feedometer" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#39486A</item>
+    </style>
+    <style name="Theme.Feedometer.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#F4F5F9</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Feedometer</item>
+    </style>
+    <color name="icon_background">#1A1C1F</color>
+</resources>
