@@ -34,7 +34,17 @@ class PartialOverlays(private val service: AccessibilityService) {
             if (cover.bounds.isEmpty) continue
             val old = mounted[cover.kind]
             if (old?.cover == cover && old.dark == dark) continue
-            remove(cover.kind)
+            if (old != null && old.dark == dark) {
+                // Geometry changes must not tear down/recreate the native window.
+                val params = old.view.layoutParams as WindowManager.LayoutParams
+                params.width = cover.bounds.width; params.height = cover.bounds.height
+                params.x = cover.bounds.left; params.y = cover.bounds.top
+                try {
+                    wm.updateViewLayout(old.view, params)
+                    mounted[cover.kind] = old.copy(cover = cover)
+                    continue
+                } catch (_: RuntimeException) { remove(cover.kind) }
+            } else remove(cover.kind)
             val view = create(cover.kind, dark)
             val params = WindowManager.LayoutParams(cover.bounds.width, cover.bounds.height,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -58,14 +68,14 @@ class PartialOverlays(private val service: AccessibilityService) {
         isClickable = true
         isFocusable = false
         setOnTouchListener { _, _ -> true }
-        if (kind == PartialCoverKind.REELS_BUTTON) {
+        if (kind != PartialCoverKind.HOME_FEED) {
             // Instagram 459's dark floating navigation surface was measured on the
             // consented device: RGB(26,28,31), not pure black. No runtime screenshots.
             background = GradientDrawable().apply {
                 setColor(if (dark) BrandIdentity.Charcoal else Color.WHITE)
                 cornerRadius = dp(30).toFloat()
             }
-            contentDescription = service.getString(R.string.reels_button_covered)
+            contentDescription = service.getString(if (kind == PartialCoverKind.SHORTS_BUTTON) R.string.shorts_button_covered else R.string.reels_button_covered)
             addView(MeterMark(service, if (dark) BrandIdentity.Cyan else BrandIdentity.CyanOnLight), FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
         } else {
             // Opaque surface, not a translucent scrim/card: no feed content shows through.

@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.feedometer.R
+import app.feedometer.updates.*
 import app.feedometer.ui.components.FmIconButton as IconButton
 import app.feedometer.ui.components.FmTextButton as TextButton
 import app.feedometer.ui.components.FmNavigationBar
@@ -30,6 +31,8 @@ import app.feedometer.ui.components.FmNavigationItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedometerApp(vm: MainViewModel = viewModel()) {
+    val updates: UpdateViewModel = viewModel()
+    val updateState by updates.state.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -46,8 +49,12 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(settings.loaded, settings.automaticUpdates) { if (settings.loaded && settings.automaticUpdates) updates.check() }
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) vm.refreshPermission() }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) {
+            vm.refreshPermission()
+            if (vm.settings.value.loaded && vm.settings.value.automaticUpdates) updates.check()
+        } }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
@@ -74,7 +81,8 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
         }
     }) { padding ->
         val modifier = Modifier.padding(padding).fillMaxSize()
-        if (settingsOpen) SettingsScreen(modifier, setup, vm::eraseHistory)
+        if (settingsOpen) SettingsScreen(modifier, setup, vm::eraseHistory, settings.automaticUpdates, vm::setAutomaticUpdates,
+            updateState, { updates.check(manual = true) }, health.connected, updates::show)
         else when (tab.coerceIn(0, 2)) {
             0 -> HomeScreen(modifier, history, apps, groups, health, enabled, elapsed, vm.boot, setup,
                 create = { initialPackage = null; creating = true }, edit = { editingId = it.group.id },
@@ -90,6 +98,7 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
         text = { Text(stringResource(R.string.disclosure_body), modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { disclosure = false; vm.openAccessibility(accept = true) }) { Text(stringResource(R.string.agree_continue)) } },
         dismissButton = { TextButton(onClick = { disclosure = false }) { Text(stringResource(R.string.cancel)) } })
+    UpdateDialog(updateState, updates)
 }
 
 @Composable

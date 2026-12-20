@@ -14,6 +14,7 @@ require(productVersionCode > 0) { "Version 0.0.0 cannot be published" }
 val signingVariables = listOf("FEEDOMETER_KEYSTORE", "FEEDOMETER_STORE_PASSWORD", "FEEDOMETER_KEY_ALIAS", "FEEDOMETER_KEY_PASSWORD")
 val signingValues = signingVariables.associateWith { providers.environmentVariable(it).orNull }
 val signingConfigured = signingValues.values.all { !it.isNullOrBlank() }
+val isolatedDeviceTests = providers.gradleProperty("isolatedDeviceTests").orNull == "true"
 require(signingValues.values.none { !it.isNullOrBlank() } || signingConfigured) { "Provide all four Feedometer signing variables, or none" }
 
 android {
@@ -26,6 +27,7 @@ android {
         versionCode = productVersionCode
         versionName = productVersion
         resValue("string", "app_version", productVersion)
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -43,6 +45,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (isolatedDeviceTests) {
+                applicationIdSuffix = ".qa"
+                manifestPlaceholders["appLabel"] = "Feedometer QA"
+            }
+        }
         release {
             if (signingConfigured) signingConfig = signingConfigs.getByName("production")
             isMinifyEnabled = true
@@ -62,6 +70,7 @@ kapt { arguments { arg("room.schemaLocation", "$projectDir/schemas") } }
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation(project(":core"))
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.core:core-splashscreen:1.0.1")

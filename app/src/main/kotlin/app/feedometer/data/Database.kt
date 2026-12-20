@@ -28,9 +28,9 @@ data class RuleEntity(
     @ColumnInfo(defaultValue = "0") val position: Int = 0,
     @ColumnInfo(defaultValue = "0") val exemptDm: Boolean = false,
 ) {
-    fun domain() = Rule(id, Scope(packageName, feature?.let(Feature::valueOf)), Mode.valueOf(mode), limit, enabled, ScheduleCodec.decode(schedules), exemptDm)
+    fun domain() = Rule(id, Scope(packageName, feature?.let(Feature::valueOf)), Mode.valueOf(mode), limit, enabled, ScheduleCodec.decode(schedules), exemptDm, entryId)
     companion object {
-        fun from(rule: Rule, title: String) = RuleEntity(rule.id, title, rule.scope.packageName, rule.scope.feature?.name, rule.mode.name, rule.limit, rule.enabled, ScheduleCodec.encode(rule.schedules), exemptDm = rule.exemptDm)
+        fun from(rule: Rule, title: String) = RuleEntity(rule.id, title, rule.scope.packageName, rule.scope.feature?.name, rule.mode.name, rule.limit, rule.enabled, ScheduleCodec.encode(rule.schedules), exemptDm = rule.exemptDm, entryId = rule.entryId)
     }
 }
 

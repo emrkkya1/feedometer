@@ -34,6 +34,7 @@ internal fun isSimpleLimit(r: RuleEntity): Boolean = when (r.feature?.let(Featur
     null -> r.mode in setOf(Mode.BLOCK.name, Mode.DAILY_TIME.name)
     Feature.HOME_FEED, Feature.REELS_TAB -> r.packageName == Packages.INSTAGRAM && r.mode == Mode.BLOCK.name
     Feature.REEL_VIEWER -> r.packageName == Packages.INSTAGRAM && r.mode in setOf(Mode.BLOCK.name, Mode.DAILY_ITEMS.name, Mode.SESSION_ITEMS.name)
+    Feature.SHORTS_TAB, Feature.SHORTS_PLAYER -> r.packageName == Packages.YOUTUBE && r.mode == Mode.BLOCK.name
     else -> false
 }
 
@@ -58,7 +59,10 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
     var picker by rememberSaveable { mutableStateOf(false) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     val instagram = pkg == Packages.INSTAGRAM
-    val valid = pkg.isNotEmpty() && (whole || (timed && (minutes.toLongOrNull() ?: 0) in 1..100_000) || (instagram && (feed || nav || all || counted))) &&
+    val youtube = pkg == Packages.YOUTUBE
+    var shorts by rememberSaveable { mutableStateOf(has(Feature.SHORTS_PLAYER, Mode.BLOCK)) }
+    var shortsNav by rememberSaveable { mutableStateOf(has(Feature.SHORTS_TAB, Mode.BLOCK)) }
+    val valid = pkg.isNotEmpty() && (whole || (timed && (minutes.toLongOrNull() ?: 0) in 1..100_000) || (instagram && (feed || nav || all || counted)) || (youtube && (shorts || shortsNav))) &&
         (whole || !timed || (minutes.toLongOrNull() ?: 0) in 1..100_000) &&
         (whole || !instagram || !counted || (count.toLongOrNull() ?: 0) in 1..100_000)
 
@@ -82,6 +86,10 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
                             if (all) add(Feature.REEL_VIEWER, Mode.BLOCK, exemptDm = dm)
                             if (counted) add(Feature.REEL_VIEWER, if (daily) Mode.DAILY_ITEMS else Mode.SESSION_ITEMS, count.toLong(), dm)
                         }
+                        if (youtube) {
+                            if (shorts) add(Feature.SHORTS_PLAYER, Mode.BLOCK)
+                            if (shortsNav) add(Feature.SHORTS_TAB, Mode.BLOCK)
+                        }
                     }
                     save(rows)
                 }) { Text(stringResource(R.string.done)) } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
@@ -97,7 +105,9 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
                     if (!instagram) SettingSwitch(stringResource(R.string.block_whole_app), whole, pkg.isNotEmpty()) { whole = it }
                     SettingSwitch(stringResource(R.string.daily_time), timed, pkg.isNotEmpty() && !whole) { timed = it }
                     if (timed && !whole) FmTextField(minutes, { minutes = it.filter(Char::isDigit).take(6) }, label = stringResource(R.string.limit_minutes), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = { advanced = true }, enabled = instagram, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    if (timed && !whole && (instagram && (feed || nav || all || counted) || youtube && (shorts || shortsNav)))
+                        Text(stringResource(R.string.allowance_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { advanced = true }, enabled = instagram || youtube, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Icon(painterResource(UiIcons.Rules), null); Spacer(Modifier.width(10.dp)); Text(stringResource(R.string.advanced_settings))
                     }
                 }
@@ -105,13 +115,18 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
         }
     }
     if (picker) AppPicker(apps, dismiss = { picker = false }) { app ->
-        if (pkg != app.packageName) { whole = false; feed = false; nav = false; all = false; counted = false; dm = false }
+        if (pkg != app.packageName) { whole = false; feed = false; nav = false; all = false; counted = false; dm = false; shorts = false; shortsNav = false }
         pkg = app.packageName; picker = false
     }
     if (advanced) ModalBottomSheet(onDismissRequest = { advanced = false }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.advanced_settings), style = MaterialTheme.typography.titleLarge)
             SettingSwitch(stringResource(R.string.block_whole_app), whole) { whole = it }
+            if (youtube) {
+                SettingSwitch(stringResource(R.string.block_shorts), shorts, !whole) { shorts = it }
+                SettingSwitch(stringResource(R.string.block_shorts_nav), shortsNav, !whole) { shortsNav = it }
+            }
+            if (instagram) {
             SettingSwitch(stringResource(R.string.block_feed), feed, !whole) { feed = it }
             SettingSwitch(stringResource(R.string.block_reels_nav), nav, !whole) { nav = it }
             SettingSwitch(stringResource(R.string.block_all_reels), all, !whole) { all = it; if (it) counted = false }
@@ -124,6 +139,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
             }
             SettingSwitch(stringResource(R.string.allow_dm_reels), dm, !whole && (all || counted)) { dm = it }
             if (dm && counted && !whole) Text(stringResource(R.string.dm_count_exempt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TextButton(onClick = { advanced = false }, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.done)) }
         }
     }

@@ -80,6 +80,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun endFocus() = perform { app.settings.endFocus() }
     fun eraseHistory() = perform { repository.dao.eraseHistory(); messages.emit(R.string.erase_done) }
+    fun setAutomaticUpdates(value: Boolean) = perform { app.settings.setAutomaticUpdates(value) }
 
     fun openAccessibility(accept: Boolean = false) = perform {
         if (accept) app.settings.acceptDisclosure()

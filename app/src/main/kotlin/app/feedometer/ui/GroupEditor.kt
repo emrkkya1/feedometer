@@ -1,6 +1,7 @@
 package app.feedometer.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +34,7 @@ import app.feedometer.ui.components.FmTextButton as TextButton
 import app.feedometer.ui.components.FmSwitch as Switch
 import app.feedometer.ui.components.FmPopover as DropdownMenu
 import app.feedometer.ui.components.FmTextField
+import app.feedometer.ui.components.FmSelectionBox
 import app.feedometer.ui.components.FmChoiceChip as FilterChip
 
 // Only primitive JSON strings enter SavedState; no reflection/serialized Kotlin class names.
@@ -68,6 +70,7 @@ fun GroupEditor(apps: List<InstalledApp>, existing: RuleGroupWithLimits?, initia
     var days by rememberSaveable { mutableIntStateOf(oldSchedule.firstOrNull()?.days?.fold(0) { a, d -> a or (1 shl (d.value - 1)) } ?: 127) }
     var iconsOpen by remember { mutableStateOf(false) }
     var limitOpen by rememberSaveable { mutableStateOf(false) }
+    var websiteOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -109,12 +112,14 @@ fun GroupEditor(apps: List<InstalledApp>, existing: RuleGroupWithLimits?, initia
                             Text(stringResource(R.string.limits), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             IconButton(onClick = { editing = null; limitOpen = true }) { Icon(painterResource(UiIcons.Add), stringResource(R.string.add_limit)) }
                         }
-                        if (entries.isEmpty()) TextButton(onClick = { editing = null; limitOpen = true }) { Text(stringResource(R.string.add_limit)) }
+                         if (entries.isEmpty()) TextButton(onClick = { editing = null; limitOpen = true }) { Text(stringResource(R.string.add_limit)) }
+                         TextButton(onClick = { editing = null; websiteOpen = true }) { Text(stringResource(R.string.add_website)) }
                         entries.forEach { (entryId, rows) ->
-                            Row(Modifier.fillMaxWidth().clickable { editing = entryId; limitOpen = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                InstalledAppIcon(rows.first().packageName, size = 36.dp)
+                            val website = rows.first().packageName.startsWith(Websites.PREFIX)
+                            Row(Modifier.fillMaxWidth().clickable { editing = entryId; if (website) websiteOpen = true else limitOpen = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (website) Icon(painterResource(UiIcons.Rules), null, Modifier.size(36.dp)) else InstalledAppIcon(rows.first().packageName, size = 36.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Text(apps.find { it.packageName == rows.first().packageName }?.label ?: rows.first().packageName, style = MaterialTheme.typography.titleMedium)
+                                    Text(if (website) Websites.domain(rows.first().packageName) else apps.find { it.packageName == rows.first().packageName }?.label ?: rows.first().packageName, style = MaterialTheme.typography.titleMedium)
                                     Text(context.limitSummary(rows), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { limits = limits.filterNot { (it.entryId.ifEmpty { it.id }) == entryId } }) { Icon(painterResource(UiIcons.Close), stringResource(R.string.remove_limit)) }
@@ -131,13 +136,22 @@ fun GroupEditor(apps: List<InstalledApp>, existing: RuleGroupWithLimits?, initia
                         }
                         if (scheduled) {
                             if (oldSchedule.size > 1 && !scheduleTouched) Text(stringResource(R.string.existing_schedule_preserved), style = MaterialTheme.typography.bodySmall)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { DayOfWeek.entries.forEach { day ->
-                                FilterChip(days and (1 shl (day.value - 1)) != 0, { days = days xor (1 shl (day.value - 1)); scheduleTouched = true }, multiSelect = true, label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault())) })
-                            } }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                FmTextField(start, { start = it.take(5); scheduleTouched = true }, label = stringResource(R.string.start_time), modifier = Modifier.weight(1f))
-                                FmTextField(end, { end = it.take(5); scheduleTouched = true }, label = stringResource(R.string.end_time), modifier = Modifier.weight(1f))
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val rowWidth = maxOf(maxWidth, 348.dp)
+                                Row(Modifier.horizontalScroll(rememberScrollState()).width(rowWidth), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    DayOfWeek.entries.forEach { day ->
+                                        FilterChip(days and (1 shl (day.value - 1)) != 0, { days = days xor (1 shl (day.value - 1)); scheduleTouched = true },
+                                            modifier = Modifier.weight(1f).semantics { contentDescription = day.getDisplayName(TextStyle.FULL, Locale.getDefault()) },
+                                            multiSelect = true, label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(2), maxLines = 1) })
+                                    }
+                                }
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                TimeSelection(stringResource(R.string.start_time), start, Modifier.weight(1f)) { start = it; scheduleTouched = true }
+                                TimeSelection(stringResource(R.string.end_time), end, Modifier.weight(1f)) { end = it; scheduleTouched = true }
+                            }
+                            if (start >= end) Text(stringResource(if (start == end) R.string.schedule_all_day else R.string.schedule_overnight), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (days == 0) Text(stringResource(R.string.choose_day), color = MaterialTheme.colorScheme.error)
                         }
                     }
                     if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -157,5 +171,24 @@ fun GroupEditor(apps: List<InstalledApp>, existing: RuleGroupWithLimits?, initia
         if (legacy) RuleEditor(apps, rows.first(), null, dismiss = { limitOpen = false }, save = { updated, _ ->
             accept(listOf(updated.copy(groupId = id, entryId = rows.first().entryId, exemptDm = rows.first().exemptDm)))
         }) else LimitEditor(apps, rows, if (limits.isEmpty()) initialPackage else null, groupId = id, dismiss = { limitOpen = false }, save = accept)
+    }
+    if (websiteOpen) WebsiteEditor(apps, entries.find { it.first == editing }?.second?.firstOrNull(), id, { websiteOpen = false }) { newRows ->
+        val position = limits.maxOfOrNull { it.position }?.plus(1) ?: 0
+        limits = limits.filterNot { editing != null && it.entryId.ifEmpty { it.id } == editing } + newRows.map { it.copy(position = position) }
+        websiteOpen = false
+    }
+}
+
+@Composable
+private fun TimeSelection(label: String, value: String, modifier: Modifier, choose: (String) -> Unit) {
+    val context = LocalContext.current
+    FmSelectionBox(onClick = {
+        val time = LocalTime.parse(value)
+        android.app.TimePickerDialog(context, { _, hour, minute -> choose(String.format(Locale.ROOT, "%02d:%02d", hour, minute)) }, time.hour, time.minute, true).show()
+    }, modifier = modifier) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge)
+        }
     }
 }

@@ -2,6 +2,14 @@
 
 This build is a functional, local Android **device-test preview**, not production-certified integration with every requested social feature. Limited real-device evidence (Samsung / Android 16 / Instagram 459.1.0.56.68 / YouTube 21.50.522 / Turkish device) is recorded in `DEVICE_TESTING.md`; do not generalize it to untested releases or scenarios.
 
+## 0.0.2 additions (verification status in RELEASE_0_0_2.md)
+
+- Advanced feature restrictions share their entry’s daily allowance gate, preserving unaffected app surfaces after expiry.
+- YouTube’s Advanced Settings expose Shorts-player blocking and a measured Shorts-button cover. Navigation detection requires corroborated resource IDs/known EN/TR pivot labels; unsupported layouts fail open. This supersedes the older “not enabled” tab statement below, but is not universal tab/shelf compatibility evidence.
+- Website BLOCK entries support exact domains/subdomains in recognized visible browser address fields (Chrome/Beta, Firefox, Samsung Internet, Edge, Brave). No VPN, TLS interception, page parsing, history storage or embedded-browser coverage. Installed-app domain suggestions are local static mappings.
+- Settings offers automatic/manual GitHub checks and user-confirmed verified downloads/Android installation. This introduces Internet and package-installer permissions; no rules, browsing or activity data are uploaded. The 0.0.1 no-network description no longer applies.
+- Settings rows, Home progress/legend, single-row weekdays/time pickers and in-place partial-window geometry updates. Broad real-layout and flicker validation remains distinct from synthetic tests.
+
 ## Implemented Android paths
 
 - Compose Today, Rules, Insights, Focus, Settings, a disclosure flow, searchable installed-app picker and persistent rule editor.

@@ -16,7 +16,7 @@
 
 Feedometer helps you set boundaries around whole apps and selected in-app surfaces, instead of treating every minute on your phone the same. Keep your rules, schedules and activity history on your device, with a custom cyan-and-charcoal interface in English or Turkish.
 
-**0.0.1 is an early preview.** Whole-app restrictions and focus sessions are available; Instagram and YouTube feature detection is experimental and can break when those apps change. This is not a tamper-proof blocker or a promise of universal compatibility.
+**0.0.2 is an early preview.** Whole-app restrictions and focus sessions are available; Instagram, YouTube and browser address detection are experimental and can break when those apps change. This is not a tamper-proof blocker or a promise of universal compatibility.
 
 ## Download and install
 
@@ -32,7 +32,7 @@ Official releases use a dedicated, persistent Feedometer signing key. Future off
 Each release includes an APK SHA-256 sidecar. To check a download on a computer:
 
 ```sh
-sha256sum --check feedometer-v0.0.1.apk.sha256
+sha256sum --check feedometer-v0.0.2.apk.sha256
 ```
 
 ## Your boundaries, your way
@@ -41,6 +41,9 @@ sha256sum --check feedometer-v0.0.1.apk.sha256
 - **Whole-app boundaries.** Block an app, set time or opening limits, add an opening delay, or pause a rule temporarily.
 - **Focused time.** Start a timed focus session for selected applications.
 - **Selective restrictions.** Experimental Instagram feed/Reels controls, including measured partial covers and scoped Reel-entry exceptions; experimental YouTube Shorts-player detection. See the [capability matrix](docs/CAPABILITIES.md) before relying on a specific surface.
+- **Allow time, then restrict features.** Advanced restrictions in an entry wait until its daily allowance runs out; the rest of the app remains usable. A plain app-time limit without advanced restrictions still limits the whole app.
+- **Website rules.** Block domains and subdomains from supported browser address fields, with app-domain suggestions. No VPN or HTTPS interception; hidden address bars, embedded browsers and unsupported layouts are not covered.
+- **Updates in Settings.** Automatic GitHub checks on app open, a manual check, verified downloads and confirmed installation through Android. Automatic checks can be disabled.
 - **Local insights.** Daily, weekly and monthly summaries built from observed usage, entries and blocked visits—not a cloud activity feed.
 - **Purpose-built controls.** Custom switches, textboxes, anchored selection popovers and selectors; system light/dark themes, ice-cyan accents and a Syne wordmark.
 
@@ -48,16 +51,16 @@ sha256sum --check feedometer-v0.0.1.apk.sha256
 
 Feedometer uses an **Android AccessibilityService** to observe foreground screen structure, measure activity and place restriction covers. That is a powerful permission: enable it only after reading the in-app disclosure. You can revoke it in Android Settings at any time.
 
-- No account, ads, analytics SDK or backend. The app declares no Internet permission.
+- No account, ads, analytics SDK or backend. Internet access is used only for GitHub update checks and confirmed APK downloads. GitHub sees the normal request metadata (including your IP address); no rules or activity are uploaded.
 - Rules and aggregate history stay in local Room/DataStore storage. Android backup is disabled.
-- The bounded structural observation path does not persist message bodies, screen text or notification content. Debug capture tools are development-only and require explicit consent; see [architecture](docs/ARCHITECTURE.md).
+- The bounded structural observation path does not persist message bodies, page content or notification content. Website rules additionally read only recognized browser address fields transiently; browsing history is not saved. Debug capture tools are development-only and require explicit consent; see [architecture](docs/ARCHITECTURE.md).
 - No general “draw over other apps” or Usage Access permission is required for the current implementation. App icons come from the device's package manager.
 
 ## Know the limits
 
 Accessibility is event-based and user-revocable. Android battery management, service disconnection and changed third-party layouts can interrupt enforcement. Granular detection may react after a frame appears; **zero-frame leakage is not guaranteed**. Unknown layouts do not become proven selectors just because a label matches.
 
-Instagram evidence is limited to the app/version/device combinations in [device testing](docs/DEVICE_TESTING.md). Following-only filtering, suggested-post removal, reliable Shorts shelves/tabs, strict anti-uninstall mode, export/import and a full per-session historical timeline are **not implemented**. Other apps support whole-app rules, not advertised granular adapters. This is not affiliated with Instagram, YouTube or their owners.
+Instagram evidence is limited to the app/version/device combinations in [device testing](docs/DEVICE_TESTING.md). Following-only filtering, suggested-post removal, Shorts shelf filtering, strict anti-uninstall mode, export/import and a full per-session historical timeline are **not implemented**. The Shorts-button cover requires a corroborated, measured navigation target; unsupported YouTube layouts are not guessed. Other apps support whole-app rules, not advertised granular adapters. This is not affiliated with Instagram, YouTube or their owners.
 
 ## Development
 

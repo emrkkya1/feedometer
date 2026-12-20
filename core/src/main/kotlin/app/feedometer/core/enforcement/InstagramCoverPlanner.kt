@@ -3,7 +3,7 @@ package app.feedometer.core.enforcement
 import app.feedometer.core.detection.VisibleTree
 import app.feedometer.core.model.*
 
-enum class PartialCoverKind { HOME_FEED, REELS_BUTTON }
+enum class PartialCoverKind { HOME_FEED, REELS_BUTTON, SHORTS_BUTTON }
 data class PartialCover(val kind: PartialCoverKind, val bounds: Bounds)
 
 /** Geometry only. Callers resolve policies separately; visible tab presence is not feature usage. */

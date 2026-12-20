@@ -43,7 +43,7 @@ class BlockOverlay(private val service: AccessibilityService) {
             val existing = view ?: create().also { view = it }
             val heading = when (decision) {
                 is Decision.Wait -> R.string.block_wait_title
-                is Decision.Block -> when (decision.feature) {
+                is Decision.Block -> if (decision.reason == Reason.WEBSITE) R.string.website_blocked else when (decision.feature) {
                     null -> R.string.block_app_title
                     Feature.REELS_TAB, Feature.REEL_VIEWER, Feature.FEED_REELS -> R.string.block_reels_title
                     Feature.SHORTS_TAB, Feature.SHORTS_PLAYER, Feature.SHORTS_SHELF -> R.string.block_shorts_title
@@ -57,6 +57,7 @@ class BlockOverlay(private val service: AccessibilityService) {
                 }
                 is Decision.Block -> service.getString(when (decision.reason) {
                     Reason.FOCUS -> R.string.block_focus_body
+                    Reason.WEBSITE -> R.string.website_blocked_hint
                     Reason.ORIGIN -> R.string.block_origin_body
                     Reason.NEXT_REEL -> R.string.block_next_body
                     Reason.DAILY_TIME, Reason.HOURLY_TIME, Reason.SESSION_TIME, Reason.OPEN_COUNT, Reason.ITEM_COUNT -> R.string.block_limit_body
@@ -66,7 +67,7 @@ class BlockOverlay(private val service: AccessibilityService) {
             }
             update(title, service.getString(heading))
             update(detail, explanation)
-            val leaveFirst = decision is Decision.Wait || (decision is Decision.Block && decision.feature == null)
+            val leaveFirst = decision is Decision.Wait || (decision is Decision.Block && decision.feature == null && decision.reason != Reason.WEBSITE)
             primary?.let { bindAction(it, leaveFirst) }
             secondary?.let { bindAction(it, !leaveFirst) }
             if (lastBounds != bounds || existing.parent == null) {

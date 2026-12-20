@@ -1,0 +1,32 @@
+# Feedometer 0.0.2
+
+## Behavior contract
+
+- A simple entry containing an app `DAILY_TIME` row plus feature rows treats that time as a gate for the entry’s selected feature restrictions. Before the boundary, all those restrictions allow access; at/after it, only selected features restrict access. A standalone app time row still blocks the app. Explicit whole-app blocking, other entries/groups, schedules, pauses and focus remain independent. Persisted entry IDs supply the relationship; no database rewrite or destructive migration is required.
+- YouTube exposes Shorts-player and Shorts-button choices through Advanced Settings. Geometry requires a visible Shorts tab plus corroborating bottom-navigation controls. Known EN/TR labels are canonicalized on YouTube’s `pivot_bar_item`, or on clickable ID-less buttons inside its measured `pivot_bar` (the layout observed on the authorized phone). Arbitrary page text is neither retained nor used as navigation evidence. Different layouts fail open rather than inventing coordinates.
+- Website entries are `web:<normalized-domain>` BLOCK rules within existing groups. They obey the same group schedules/pause/enabled state. Hosts match exact domains/subdomains, not URL substrings. Chrome, Chrome Beta, Firefox, Samsung Internet, Edge and Brave address IDs are recognized; hidden/focused/absent address fields and unsupported browsers/webviews fail open. Only known address text is read transiently; URLs/page content are not logged or persisted. App-domain suggestions are static local mappings.
+
+## Updates and privacy
+
+Reference behavior inspected in Futbolio’s updater. Feedometer uses its own repository-specific implementation: HTTPS-only allowlisted GitHub redirects, bounded metadata/size, exact versioned asset names/paths, stable increasing numeric versions, checksum verification, package/version/non-debuggable APK checks and exact installed signer-set equality. Android remains the final APK signature verifier/installer. Signing credentials are never used in the app.
+
+Automatic checks are on by default and run on opening/resuming the app, throttled for six hours within the running process; manual checks are in Settings. A persisted opt-out is loaded before any automatic request. Downloads require user action, use private cache, and share only the update cache through FileProvider. Unknown-app installation permission is requested through Android Settings; the app never enables itself, disables Play Protect or silently installs. Update checks/downloads necessarily contact GitHub, unlike 0.0.1; rules/activity are not sent.
+
+The update path cannot be demonstrated end-to-end against GitHub until a newer release is available to an installed updater-enabled version. Unit tests and local artifact checks do not imply a successful production installer round trip. The existing 0.0.1 app does not have an updater and needs the initial 0.0.2 installation via an approved installation path.
+
+## UI and overlays
+
+Settings uses shared row geometry under Protection, Updates, Data and About. Compatibility/privacy/license prose is behind rows; required consent and erase confirmation remain. Home removes the app-name summary from rule cards, shows allowance/progress status, and adds legend dots to its distribution colors. Weekdays remain in a single row (horizontal scrolling when available width cannot fit seven accessible targets), with explicit full weekday semantics. Time selection uses a picker; equal endpoints and overnight periods are explained.
+
+Native partial overlays update bounds in place instead of remove/add on every geometry change. They still remove promptly on confirmed navigation/app changes and retain the 2.5-second expiry safety lease. This addresses a remount source, not a claim that every third-party layout transition is flicker-free.
+
+## Verification
+
+- **137 JVM tests pass** (130 core, 7 app); **15 Python release-helper tests pass**. Debug/release lint and the production-signed minified build pass. Migration SQL check still passes. No database schema version change in this release.
+- **22 Android tests pass** on the authorized Samsung phone in an isolated `app.feedometer.qa` installation: ComponentLibraryTest (10), LimitSettingsUiTest (3), Release002UiTest (3), OverhaulUiTest (2), UiSmokeTest (3), GroupedMigrationTest (1). QA is a separate debug application ID and never replaces the production app; it and its test APK were removed after verification.
+- Two separately invoked **live layout probes pass**: current YouTube navigation yields one measured Shorts-button target; Chrome’s address field normalizes the public `example.com` test page. Only known navigation labels/structural IDs/bounds were exported privately; no personal screenshot, raw page text or conversation content. These are layout/detection checks, not full end-to-end enforcement coverage across browsers.
+- Initial local emulator attempts crashed during boot; a clean rebuild resolved a transient lint-analysis crash. A test annotation import conflict and legacy smoke-test assumptions (old Settings button/test application ID) were fixed. The first live YouTube probe rejected the old tab-ID assumption; the measured ID-less pivot controls were implemented and the probe then passed. Failed initial runs are not passing evidence.
+- Original production signer certificate verified; APK metadata is `app.feedometer`, versionName 0.0.2, versionCode 2, non-debuggable. Installed successfully with `adb install -r` over 0.0.1, without uninstall/clear or a schema migration, and opened MainActivity. Existing production accessibility setting remains enabled. No direct private-database export/comparison was possible for this non-debuggable production installation; no claim of a byte-for-byte database audit is made.
+- Remaining: broader browser/OEM/window-size matrix; live Shorts-player restrictions under varied entry paths; sustained partial-overlay visual flicker review; future signed-update download/install round trip and Play Protect’s distribution decision. Checksums/signing verification do not promise that Play Protect accepts browser or in-app installations.
+
+Private logs: `/tmp/opencode/feedometer-002-production-final.log`, `feedometer-002-device-final.log`, `feedometer-002-youtube-final.log`, `feedometer-002-browser-final.log` and `feedometer-002-youtube-navigation-final.json`. Public CI/release results follow publication rather than being inferred from local checks.

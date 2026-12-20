@@ -32,6 +32,7 @@ import app.feedometer.data.RuleEntity
     Feature.SEARCH -> R.string.search
     Feature.DIRECT_MESSAGES -> R.string.direct_messages
     Feature.SHORTS_PLAYER -> R.string.shorts_player
+    Feature.SHORTS_TAB -> R.string.block_shorts_nav
     Feature.COMMENTS -> R.string.comments
     else -> R.string.experimental
 }

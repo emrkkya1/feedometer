@@ -1,6 +1,8 @@
 package app.feedometer.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.feedometer.R
 import app.feedometer.data.*
+import app.feedometer.core.rules.Mode
 import java.time.*
 import app.feedometer.ui.components.FmIconButton as IconButton
 import app.feedometer.ui.components.FmTextButton as TextButton
@@ -35,7 +38,7 @@ internal fun groupState(g: RuleGroupEntity, elapsed: Long, boot: String, now: Zo
     else -> R.string.rule_active
 }
 
-private val DistributionColors = listOf(Color(0xFF68E5F5), Color(0xFFA7C8FF), Color(0xFFA4D8BB), Color(0xFFF0C58C), Color(0xFF8E989F))
+private val DistributionColors = listOf(Color(0xFF16A6BC), Color(0xFFB178E8), Color(0xFFEB9A38), Color(0xFF549D78), Color(0xFF89949D))
 
 @Composable
 internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: List<InstalledApp>, groups: List<RuleGroupWithLimits>,
@@ -86,8 +89,7 @@ internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: Li
                             }
                         }
                     }
-                    Text(bundle.limits.map { it.packageName }.distinct().joinToString(" · ") { pkg -> apps.find { it.packageName == pkg }?.label ?: pkg },
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (state == R.string.rule_active) RuleProgress(bundle, today, health)
                     val windows = ScheduleCodec.decode(g.schedules)
                     if (windows.isNotEmpty()) Text(windows.joinToString(" · ") { "${it.start}–${it.end}" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -120,18 +122,44 @@ private fun TodayUsage(rows: List<UsageEntity>, apps: List<InstalledApp>) {
                         drawRect(DistributionColors[if (i == 3) 4 else i], Offset(x, 0f), Size(width, size.height)); x += width
                     }
                 }
-                top.forEach { (pkg, time) ->
+                top.forEachIndexed { index, (pkg, time) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(8.dp).background(DistributionColors[index], CircleShape))
                         InstalledAppIcon(pkg, size = 22.dp)
                         Text(apps.find { it.packageName == pkg }?.label ?: pkg, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(context.duration(time), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                if (grouped.size > 3) Row {
+                if (grouped.size > 3) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(8.dp).background(DistributionColors[4], CircleShape))
                     Text(stringResource(R.string.other_apps), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     Text(context.duration(grouped.drop(3).sumOf { it.second }), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RuleProgress(bundle: RuleGroupWithLimits, today: List<UsageEntity>, health: ServiceHealth) {
+    val context = LocalContext.current
+    val budgets = bundle.limits.filter { it.mode == Mode.DAILY_TIME.name && it.feature == null && it.limit > 0 }
+    val usages = budgets.map { rule -> today.filter { it.packageName == rule.packageName }.sumOf { it.millis }.coerceAtMost(rule.limit) }
+    val exhausted = budgets.isNotEmpty() && budgets.indices.any { usages[it] >= budgets[it].limit }
+    val blocked = bundle.limits.any { it.id in health.blockedRuleIds }
+    val counting = health.connected && bundle.limits.any { it.packageName == health.activePackage }
+    if (budgets.isEmpty() && !counting && !blocked) return
+    val progress = if (budgets.isEmpty()) if (blocked) 1f else 0f else budgets.indices.maxOf { usages[it].toFloat() / budgets[it].limit }
+    val label = when {
+        exhausted -> stringResource(R.string.allowance_finished)
+        blocked -> stringResource(R.string.restrictions_active)
+        counting -> stringResource(R.string.allowance_counting)
+        else -> stringResource(R.string.allowance_remaining, context.duration(budgets.indices.minOf { budgets[it].limit - usages[it] }))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(5.dp),
+            color = if (exhausted || blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant)
     }
 }

@@ -1,5 +1,11 @@
 # Development and test commands
 
+## Isolated device UI checks (0.0.2+)
+
+Build with `./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PisolatedDeviceTests=true` to use the separate `app.feedometer.qa` debug application and `app.feedometer.qa.test` instrumentation package. This avoids replacing a production-signed installation or touching its rules/history. The app is labeled Feedometer QA. Release application ID and signing are unchanged. Omit the property for ordinary developer builds.
+
+`Release002UiTest` checks the YouTube advanced editor/allowance rows, website suggestions and independent Settings update controls. `PublicLayoutProbeTest` is **not an unattended generic test**: explicitly select its YouTube method only while the public YouTube navigation is visible, or its browser method only on the public `https://example.com/` test page. It uses non-suppressing UiAutomation, reads only structural/known-navigation evidence or the recognized address field, and never exports page bodies/screenshots. Do not run a personal-content capture or change accessibility settings to make a test pass. Remove only the temporary QA packages you created when finished; never uninstall/clear production for testing.
+
 JDK 21 runs the build; Java/Kotlin bytecode targets 17. Android SDK 36 with build tools is required. AGP 8.10.1 and Gradle 8.11.1 are pinned. Set `ANDROID_HOME` or an ignored `local.properties` (`sdk.dir=...`).
 
 ```sh

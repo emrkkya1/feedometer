@@ -1,5 +1,7 @@
 # CI and signed APK releases
 
+Application-side updating, added in 0.0.2, consumes these exact versioned assets and checksum files. It rejects drafts/prereleases, non-increasing versions, foreign asset paths, size/checksum mismatches, a different package and a signer set different from the installed app. Android installation requires user confirmation. The 0.0.1 build has no updater; its first upgrade still requires installing the signed 0.0.2 APK through an approved installation path.
+
 ## Checks and artifacts
 
 `.github/workflows/check.yml` runs on PRs, pushes to `main`, and manual dispatch. Linux/JDK 21 runners install SDK 36/build-tools 36.0.0. Required checks run core/app JVM tests, the Python release-helper tests, migration SQL verification, version validation and debug/release Android lint. Reports are retained as Actions artifacts. Android instrumentation tests require a separately authorized device/emulator and are not claimed as part of this hosted workflow.

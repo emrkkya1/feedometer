@@ -5,7 +5,7 @@ import app.feedometer.core.model.Feature
 import app.feedometer.core.origin.ReelAccess
 import java.time.ZonedDateTime
 
-enum class Reason { COMPLETE_BLOCK, DAILY_TIME, HOURLY_TIME, SESSION_TIME, OPEN_COUNT, ITEM_COUNT, ORIGIN, NEXT_REEL, FOCUS, DELAY }
+enum class Reason { COMPLETE_BLOCK, DAILY_TIME, HOURLY_TIME, SESSION_TIME, OPEN_COUNT, ITEM_COUNT, ORIGIN, NEXT_REEL, FOCUS, DELAY, WEBSITE }
 
 sealed interface Decision {
     data object Allow : Decision
@@ -37,8 +37,17 @@ class RuleEngine {
         val paused = context.pauses.filter {
             it.bootId == context.bootId && context.elapsedMillis < it.untilElapsedMillis
         }.map { it.ruleId }.toSet()
-        val matches = rules.filter { rule ->
-            rule.id !in paused && rule.scope.packageName == pkg && rule.activeAt(context.now) &&
+        val active = rules.filter { it.id !in paused && it.scope.packageName == pkg && it.activeAt(context.now) }
+        // An entry's app-time row is an allowance gate when it has feature restrictions.
+        // Keep all siblings available during the allowance; never promote the gate to
+        // a whole-app block. Entry IDs isolate independent entries and legacy rules.
+        val gated = active.filter { it.entryId.isNotEmpty() }.groupBy { it.entryId }
+            .filterValues { rows -> rows.any { it.scope.feature != null } && rows.any { it.scope.feature == null && it.mode == Mode.DAILY_TIME } }
+        val matches = active.filter { rule ->
+            val siblings = gated[rule.entryId]
+            val gate = siblings?.firstOrNull { it.scope.feature == null && it.mode == Mode.DAILY_TIME }
+            val available = gate == null || (context.usage[gate.scope]?.dailyMillis ?: 0) >= gate.limit
+            available && rule !== gate &&
                 (rule.scope.feature == null || rule.scope.feature in context.detection.features)
         }
         val blocks = matches.mapNotNull { rule ->

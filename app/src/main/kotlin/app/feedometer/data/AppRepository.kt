@@ -73,4 +73,4 @@ class AppRepository(private val context: Context, scope: CoroutineScope) {
     }
 }
 
-data class ServiceHealth(val connected: Boolean = false, val error: String? = null, val lastObservationElapsed: Long = 0)
+data class ServiceHealth(val connected: Boolean = false, val error: String? = null, val lastObservationElapsed: Long = 0, val activePackage: String? = null, val blockedRuleIds: Set<String> = emptySet())

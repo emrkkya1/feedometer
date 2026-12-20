@@ -42,6 +42,7 @@ data class Rule(
     val enabled: Boolean = true,
     val schedules: List<Schedule> = emptyList(),
     val exemptDm: Boolean = false,
+    val entryId: String = "",
 ) {
     init {
         require(id.isNotBlank())

@@ -194,6 +194,7 @@ class FeedometerService : AccessibilityService() {
             try { diagnostics.observe(null, null, null, null) } catch (_: Exception) { }
             repository.record(tracker.update(null, now), zone)
             pausedBySystemUi = transientSystemUi
+            repository.health.value = repository.health.value.copy(activePackage = null, blockedRuleIds = emptySet())
             if (!transientSystemUi) {
                 reels.reset(); detection = null; currentPackage = null; openingElapsed = null; pagerMotion.reset(); lastBlock = null
             }
@@ -306,17 +307,28 @@ class FeedometerService : AccessibilityService() {
             }
             val evaluation = Evaluation(current, now.wall.atZone(zone), now.elapsedMillis, boot, usages,
                 records.map { RulePause(it.id, it.pauseBoot, it.pauseUntil) }, app.settings.state.value.focus(boot, now.elapsedMillis), reelAccess, openingElapsed)
-            val decision = engine.evaluate(policies, evaluation)
+            val appDecision = engine.evaluate(policies, evaluation)
+            val websitePolicies = policies.filter { it.scope.packageName.startsWith(Websites.PREFIX) }
+            val host = if (websitePolicies.isNotEmpty()) NodeReader.browserHost(root) else null
+            val websiteDecision = host?.let { domain ->
+                websitePolicies.filter { Websites.matches(domain, Websites.domain(it.scope.packageName)) }.map { rule ->
+                    engine.evaluate(listOf(rule), evaluation.copy(detection = current.copy(packageName = rule.scope.packageName, features = emptySet()), focus = null))
+                }.filterIsInstance<Decision.Block>().firstOrNull()?.copy(reason = Reason.WEBSITE)
+            }
+            val decision = websiteDecision ?: appDecision
             // Button availability is policy, not evidence that the user is watching Reels.
             // Evaluate only tab-specific rules; never turn DM-only/viewer rules into tab covers.
-            val tabDecision = if (pkg == Packages.INSTAGRAM) engine.evaluate(
-                policies.filter { it.scope.feature == Feature.REELS_TAB },
-                evaluation.copy(detection = current.copy(features = setOf(Feature.REELS_TAB)), focus = null)
+            val tabFeature = if (pkg == Packages.YOUTUBE) Feature.SHORTS_TAB else Feature.REELS_TAB
+            val tabDecision = if (pkg in setOf(Packages.INSTAGRAM, Packages.YOUTUBE)) engine.evaluate(
+                policies,
+                evaluation.copy(detection = current.copy(features = setOf(tabFeature)), focus = null)
             ) else Decision.Allow
             val globalBlock = decision is Decision.Wait || (decision is Decision.Block && decision.feature == null)
-            val candidates = if (window != null && !globalBlock) InstagramCoverPlanner.plan(window, current, safeBounds(physicalDisplay()),
+            val candidates = if (window != null && !globalBlock && pkg == Packages.YOUTUBE) YouTubeCoverPlanner.plan(window, current,
+                safeBounds(physicalDisplay()), tabDecision is Decision.Block && tabDecision.feature == tabFeature)
+            else if (window != null && !globalBlock) InstagramCoverPlanner.plan(window, current, safeBounds(physicalDisplay()),
                 blockFeed = !leavingHome && decision is Decision.Block && decision.feature == Feature.HOME_FEED,
-                blockReelsButton = tabDecision is Decision.Block) else emptyList()
+                blockReelsButton = tabDecision is Decision.Block && tabDecision.feature == tabFeature) else emptyList()
             val partialFeed = candidates.any { it.kind == PartialCoverKind.HOME_FEED }
             // The large cover owns the whole app region; do not mount another
             // tab marker above it merely because Instagram still exposes its tabs.
@@ -348,7 +360,8 @@ class FeedometerService : AccessibilityService() {
             if (newlyBlocked) repository.event(Scope(pkg), now.wall, zone, blocked = 1)
             try { diagnostics.observe(window, current, decision, region.takeUnless { decision == Decision.Allow || partialFeed }, planned) }
             catch (_: Exception) { }
-            repository.health.value = ServiceHealth(connected = true, error = if (parsed.any { it.isFailure }) "configuration" else null, lastObservationElapsed = now.elapsedMillis)
+            repository.health.value = ServiceHealth(connected = true, error = if (parsed.any { it.isFailure }) "configuration" else null, lastObservationElapsed = now.elapsedMillis,
+                activePackage = pkg, blockedRuleIds = (decision as? Decision.Block)?.ruleIds.orEmpty())
         } finally { root.recycle() }
     }
 
