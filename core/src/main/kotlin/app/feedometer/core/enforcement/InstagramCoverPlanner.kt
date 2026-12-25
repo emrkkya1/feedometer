@@ -3,12 +3,12 @@ package app.feedometer.core.enforcement
 import app.feedometer.core.detection.VisibleTree
 import app.feedometer.core.model.*
 
-enum class PartialCoverKind { HOME_FEED, REELS_BUTTON, SHORTS_BUTTON }
+enum class PartialCoverKind { HOME_FEED, REELS_BUTTON, SHORTS_BUTTON, EXPLORE_GRID }
 data class PartialCover(val kind: PartialCoverKind, val bounds: Bounds)
 
 /** Geometry only. Callers resolve policies separately; visible tab presence is not feature usage. */
 object InstagramCoverPlanner {
-    fun plan(window: WindowSnapshot, detection: Detection, safeDisplay: Bounds, blockFeed: Boolean, blockReelsButton: Boolean): List<PartialCover> {
+    fun plan(window: WindowSnapshot, detection: Detection, safeDisplay: Bounds, blockFeed: Boolean, blockReelsButton: Boolean, blockExplore: Boolean = false): List<PartialCover> {
         if (window.packageName != Packages.INSTAGRAM || window.generation != detection.generation || window.windowId != detection.windowId) return emptyList()
         val viewport = window.viewport.intersect(safeDisplay) ?: return emptyList()
         val nodes = VisibleTree.read(window)
@@ -20,6 +20,24 @@ object InstagramCoverPlanner {
         if (row.map { it.id }.distinct().size < 3) return emptyList()
         val navTop = row.minOf { it.bounds.top }
         val result = mutableListOf<PartialCover>()
+        if (blockExplore && detection.screen == Screen.EXPLORE) {
+            val search = nodes.filter { it.id in setOf("search_edit_text", "action_bar_search_edit_text", "search_bar") &&
+                it.bounds.top < viewport.top + viewport.height / 3 && !it.focused }.maxByOrNull { it.bounds.bottom }
+            val gridCards = nodes.filter { it.id == "grid_card_layout_container" }
+            val grid = nodes.filter { node -> (node.id in setOf("explore_grid", "explore_grid_recycler_view", "explore_popular_recycler_view", "explore_recycler_view", "explore_view_pager") ||
+                // Current Instagram uses a generic recycler. Require an Explore
+                // action bar AND multiple distinct measured grid-card children.
+                (node.id == "recycler_view" && nodes.any { it.id == "explore_action_bar" } &&
+                    gridCards.filter { it.bounds.intersect(node.bounds) == it.bounds }.map { it.bounds }.distinct().size >= 2)) &&
+                node.bounds.width >= viewport.width * 3 / 4 && node.bounds.bottom > (search?.bounds?.bottom ?: navTop) }.maxByOrNull { it.bounds.height }
+            if (search != null && grid != null) {
+                val top = maxOf(search.bounds.bottom, grid.bounds.top)
+                val bottom = minOf(navTop, grid.bounds.bottom)
+                Bounds(viewport.left, top, viewport.right, bottom).takeUnless { it.isEmpty }?.let {
+                    result += PartialCover(PartialCoverKind.EXPLORE_GRID, it)
+                }
+            }
+        }
         if (blockFeed && detection.screen == Screen.HOME_FEED) {
             val headers = nodes.filter { it.id in setOf("title_logo", "action_bar_title_view", "action_bar_container", "news_tab", "action_bar_left_button") }
                 .filter { it.bounds.top < viewport.top + viewport.height / 4 && it.bounds.bottom < viewport.top + viewport.height / 3 }

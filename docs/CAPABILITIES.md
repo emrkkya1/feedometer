@@ -4,6 +4,8 @@ This build is a functional, local Android **device-test preview**, not productio
 
 ## 0.0.2 additions (verification status in RELEASE_0_0_2.md)
 
+For 0.0.3, see `RELEASE_0_0_3.md`: partial Explore blocking, navigation-gray styling, configurable local strict commitments and bounded Back/Home exits. These supersede earlier full-overlay/strict-mode deferrals where explicitly described. Current-device Explore/search/color probes, isolated strict tests and native fixture exits pass; broader real-viewer/layout behavior is not inferred. Android Settings/uninstall remain outside strict mode.
+
 - Advanced feature restrictions share their entry’s daily allowance gate, preserving unaffected app surfaces after expiry.
 - YouTube’s Advanced Settings expose Shorts-player blocking and a measured Shorts-button cover. Navigation detection requires corroborated resource IDs/known EN/TR pivot labels; unsupported layouts fail open. This supersedes the older “not enabled” tab statement below, but is not universal tab/shelf compatibility evidence.
 - Website BLOCK entries support exact domains/subdomains in recognized visible browser address fields (Chrome/Beta, Firefox, Samsung Internet, Edge, Brave). No VPN, TLS interception, page parsing, history storage or embedded-browser coverage. Installed-app domain suggestions are local static mappings.

@@ -24,7 +24,7 @@ import app.feedometer.ui.components.*
 @Composable
 internal fun SettingsScreen(modifier: Modifier, setup: () -> Unit, erase: () -> Unit,
     automaticUpdates: Boolean = true, changeAutomaticUpdates: (Boolean) -> Unit = {}, update: UpdateState = UpdateState(),
-    checkUpdates: () -> Unit = {}, connected: Boolean = false, openUpdate: () -> Unit = {}) {
+    checkUpdates: () -> Unit = {}, connected: Boolean = false, openUpdate: () -> Unit = {}, openStrict: () -> Unit = {}, strictActive: Boolean = false, historyLocked: Boolean = false) {
     var detail by remember { mutableStateOf<Int?>(null) }
     var confirmErase by remember { mutableStateOf(false) }
     var noticesOpen by remember { mutableStateOf(false) }
@@ -32,6 +32,8 @@ internal fun SettingsScreen(modifier: Modifier, setup: () -> Unit, erase: () -> 
     LazyColumn(modifier, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { SettingsSection(stringResource(R.string.protection_section)) {
             SettingsRow(stringResource(R.string.accessibility), stringResource(if (connected) R.string.protection_connected else R.string.protection_stopped), setup)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsRow(stringResource(R.string.strict_mode), stringResource(if (strictActive) R.string.strict_active else R.string.strict_setup), openStrict)
         } }
         item { SettingsSection(stringResource(R.string.updates_section)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -53,7 +55,7 @@ internal fun SettingsScreen(modifier: Modifier, setup: () -> Unit, erase: () -> 
         item { SettingsSection(stringResource(R.string.data_section)) {
             SettingsRow(stringResource(R.string.privacy), stringResource(R.string.on_device), { detail = R.string.privacy_body_v2 })
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsRow(stringResource(R.string.erase_history), null, { confirmErase = true }, destructive = true)
+            SettingsRow(stringResource(R.string.erase_history), if (historyLocked) stringResource(R.string.strict_change_locked) else null, { confirmErase = true }, destructive = true, enabled = !historyLocked)
         } }
         item { SettingsSection(stringResource(R.string.about_section)) {
             SettingsRow(stringResource(R.string.compatibility), null, { detail = R.string.compatibility_body_v2 })
@@ -85,8 +87,8 @@ private fun SettingsSection(title: String, content: @Composable ColumnScope.() -
 }
 
 @Composable
-private fun SettingsRow(title: String, subtitle: String? = null, action: (() -> Unit)? = null, destructive: Boolean = false) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).then(if (action != null) Modifier.clickable(onClick = action) else Modifier)
+private fun SettingsRow(title: String, subtitle: String? = null, action: (() -> Unit)? = null, destructive: Boolean = false, enabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).then(if (action != null) Modifier.clickable(enabled = enabled, onClick = action) else Modifier)
         .padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)

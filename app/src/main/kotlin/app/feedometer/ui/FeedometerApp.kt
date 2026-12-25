@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.feedometer.R
 import app.feedometer.updates.*
+import app.feedometer.core.strict.*
 import app.feedometer.ui.components.FmIconButton as IconButton
 import app.feedometer.ui.components.FmTextButton as TextButton
 import app.feedometer.ui.components.FmNavigationBar
@@ -39,6 +40,7 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
     val health by vm.health.collectAsStateWithLifecycle()
     val enabled by vm.enabled.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val strict by vm.strict.collectAsStateWithLifecycle()
     val elapsed by vm.elapsed.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -46,6 +48,7 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var initialPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var disclosure by rememberSaveable { mutableStateOf(false) }
+    var strictOpen by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -60,6 +63,9 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
     }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
     val setup = { if (settings.disclosed) vm.openAccessibility() else disclosure = true; Unit }
+    fun guardedUi(action: LockedAction, task: () -> Unit) {
+        if (vm.strictBlocks(action)) { vm.showStrictMessage(); strictOpen = true } else task()
+    }
     BackHandler(settingsOpen) { settingsOpen = false }
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = {
         TopAppBar(title = {
@@ -82,13 +88,16 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
     }) { padding ->
         val modifier = Modifier.padding(padding).fillMaxSize()
         if (settingsOpen) SettingsScreen(modifier, setup, vm::eraseHistory, settings.automaticUpdates, vm::setAutomaticUpdates,
-            updateState, { updates.check(manual = true) }, health.connected, updates::show)
+            updateState, { updates.check(manual = true) }, health.connected, updates::show, { strictOpen = true },
+            strict.locked(elapsed, vm.boot, vm.appSchedulesActive()), historyLocked = vm.strictBlocks(LockedAction.ERASE_HISTORY))
         else when (tab.coerceIn(0, 2)) {
             0 -> HomeScreen(modifier, history, apps, groups, health, enabled, elapsed, vm.boot, setup,
-                create = { initialPackage = null; creating = true }, edit = { editingId = it.group.id },
-                toggle = vm::toggleGroup, pause = vm::pauseGroup, delete = vm::deleteGroup)
+                create = { guardedUi(LockedAction.EDIT_RULES) { initialPackage = null; creating = true } },
+                edit = { bundle -> guardedUi(LockedAction.EDIT_RULES) { editingId = bundle.group.id } },
+                toggle = vm::toggleGroup, pause = vm::pauseGroup, delete = vm::deleteGroup,
+                editsLocked = vm.strictBlocks(LockedAction.EDIT_RULES), togglesLocked = vm.strictBlocks(LockedAction.TOGGLE_PAUSE))
             1 -> InsightsScreen(modifier, history, apps)
-            2 -> FocusScreen(modifier, apps, settings, health.connected, elapsed, vm.boot, vm::startFocus, vm::endFocus)
+            2 -> FocusScreen(modifier, apps, settings, health.connected, elapsed, vm.boot, vm::startFocus, vm::endFocus, controlsLocked = vm.strictBlocks(LockedAction.END_FOCUS))
         }
     }
     if (creating || editingId != null) GroupEditor(apps, groups.find { it.group.id == editingId }, initialPackage,
@@ -99,6 +108,8 @@ fun FeedometerApp(vm: MainViewModel = viewModel()) {
         confirmButton = { TextButton(onClick = { disclosure = false; vm.openAccessibility(accept = true) }) { Text(stringResource(R.string.agree_continue)) } },
         dismissButton = { TextButton(onClick = { disclosure = false }) { Text(stringResource(R.string.cancel)) } })
     UpdateDialog(updateState, updates)
+    if (strictOpen) StrictModeScreen(strict, elapsed, vm.boot, vm.appSchedulesActive(), health.connected,
+        { strictOpen = false }, vm::activateStrict, vm::beginStrictUnlock, vm::unlockStrict)
 }
 
 @Composable

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.3
+
+- Instagram Explore-grid restriction with search/navigation preserved, under the existing allowance gate.
+- YouTube-specific navigation-gray Shorts cover rather than Instagram charcoal.
+- Configurable local strict mode: timed, until-unlocked and schedule-following commitments; PIN, charger, cooldown or automatic unlock; independent edit/toggle/focus/history locks; explicit delayed emergency recovery.
+- Blocked viewers navigate Back with a bounded Home fallback; whole-app blocks navigate Home instead of showing a full-screen cover. This is not force-stop.
+
+Current-device Explore/search, dark YouTube gray (#363636), isolated strict-mode tests and native fixture exits pass. Strict mode is not anti-uninstall/device-management software. Broader layouts/themes and real-viewer exit routes remain separate checks. See `docs/RELEASE_0_0_3.md`.
+
 ## 0.0.2
 
 - GitHub update checks, validated downloads and user-confirmed Android installation from Settings.

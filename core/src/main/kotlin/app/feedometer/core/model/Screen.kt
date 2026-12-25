@@ -31,6 +31,7 @@ data class UiNode(
     val visible: Boolean = true,
     val selected: Boolean = false,
     val children: List<UiNode> = emptyList(),
+    val focused: Boolean = false,
 )
 
 data class WindowSnapshot(

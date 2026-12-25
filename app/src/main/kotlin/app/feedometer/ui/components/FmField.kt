@@ -18,13 +18,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.VisualTransformation
 
 /** Actual BasicTextField with a static label; no floating-label/outlined-field dependency. */
 @Composable
 fun FmTextField(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier,
     enabled: Boolean = true, readOnly: Boolean = false, singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
-    isError: Boolean = false, supportingText: String? = null) {
+    isError: Boolean = false, supportingText: String? = null, visualTransformation: VisualTransformation = VisualTransformation.None) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -33,7 +34,7 @@ fun FmTextField(value: String, onValueChange: (String) -> Unit, label: String, m
     BasicTextField(value, onValueChange, modifier.semantics { if (isError) error(supportingText ?: label) },
         enabled = enabled, readOnly = readOnly, singleLine = singleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = foreground), interactionSource = interaction,
-        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, visualTransformation = visualTransformation, cursorBrush = SolidColor(colors.primary),
         decorationBox = { inner ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = if (isError) colors.error else colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f))

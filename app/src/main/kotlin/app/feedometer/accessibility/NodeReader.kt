@@ -58,7 +58,7 @@ object NodeReader {
                     else -> null
                 }
             } else null
-            return UiNode(tab?.let { "${Packages.YOUTUBE}:id/$it" } ?: resourceId, bounds, visible, node.isSelected, children)
+            return UiNode(tab?.let { "${Packages.YOUTUBE}:id/$it" } ?: resourceId, bounds, visible, node.isSelected, children, focused = node.isFocused)
         }
         return WindowSnapshot(root.packageName.toString(), root.windowId, viewport, read(root, 0), generation)
     }

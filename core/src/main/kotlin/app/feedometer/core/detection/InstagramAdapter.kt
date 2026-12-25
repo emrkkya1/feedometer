@@ -23,7 +23,9 @@ class InstagramAdapter : ScreenAdapter {
             has("direct_inbox", "inbox_refreshable_thread_list_recyclerview") -> Screen.DM_INBOX
             "clips_tab" in selected -> Screen.REELS_TAB
             "direct_tab" in selected -> Screen.DM_INBOX
-            has("search_edit_text", "action_bar_search_edit_text") && has("search_results_list") -> Screen.SEARCH
+            // Search input/recent/results win over a cached Explore tab/grid.
+            nodes.any { it.id in setOf("search_edit_text", "action_bar_search_edit_text") && it.focused } -> Screen.SEARCH
+            has("search_results_list", "search_results_recycler_view", "search_recent_list", "recent_searches_list") -> Screen.SEARCH
             "search_tab" in selected -> Screen.EXPLORE
             has("profile_header_container", "row_profile_header") || "profile_tab" in selected -> Screen.PROFILE
             has("profile_tab_layout") && has("profile_viewpager") &&

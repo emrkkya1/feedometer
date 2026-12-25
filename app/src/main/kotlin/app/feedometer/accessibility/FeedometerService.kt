@@ -39,6 +39,8 @@ class FeedometerService : AccessibilityService() {
     private var pausedBySystemUi = false
     private val reels = ReelSession()
     private val engine = RuleEngine()
+    private val exits = ExitController()
+    private var exitFailed = false
     private val adapters = listOf(InstagramAdapter(), YouTubeAdapter()).associateBy { it.packageName }
     @Volatile private var currentPackage: String? = null
     private var detection: Detection? = null
@@ -87,6 +89,7 @@ class FeedometerService : AccessibilityService() {
                 launch {
                     while (isActive) {
                         delay(if (currentPackage != null) 1_000 else 3_000)
+                        try { app.strict.refresh() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { }
                         refresh.trySend(Unit)
                     }
                 }
@@ -196,6 +199,7 @@ class FeedometerService : AccessibilityService() {
             pausedBySystemUi = transientSystemUi
             repository.health.value = repository.health.value.copy(activePackage = null, blockedRuleIds = emptySet())
             if (!transientSystemUi) {
+                if (!interactive || pkg != null) exits.reset()
                 reels.reset(); detection = null; currentPackage = null; openingElapsed = null; pagerMotion.reset(); lastBlock = null
             }
             withContext(Dispatchers.Main) { hideCovers() }
@@ -206,6 +210,7 @@ class FeedometerService : AccessibilityService() {
             val resumingFromSystemUi = pausedBySystemUi && currentPackage == pkg
             pausedBySystemUi = false
             if (currentPackage != pkg) {
+                exits.reset()
                 reels.reset(); pagerMotion.reset(); viewerEntered = 0; lastBlock = null
                 currentPackage = pkg
                 openingElapsed = now.elapsedMillis
@@ -328,8 +333,12 @@ class FeedometerService : AccessibilityService() {
                 safeBounds(physicalDisplay()), tabDecision is Decision.Block && tabDecision.feature == tabFeature)
             else if (window != null && !globalBlock) InstagramCoverPlanner.plan(window, current, safeBounds(physicalDisplay()),
                 blockFeed = !leavingHome && decision is Decision.Block && decision.feature == Feature.HOME_FEED,
-                blockReelsButton = tabDecision is Decision.Block && tabDecision.feature == tabFeature) else emptyList()
-            val partialFeed = candidates.any { it.kind == PartialCoverKind.HOME_FEED }
+                blockReelsButton = tabDecision is Decision.Block && tabDecision.feature == tabFeature,
+                blockExplore = decision is Decision.Block && decision.feature == Feature.EXPLORE) else emptyList()
+            val partialFeed = candidates.any { it.kind in setOf(PartialCoverKind.HOME_FEED, PartialCoverKind.EXPLORE_GRID) }
+            val partialOnly = decision is Decision.Block && decision.feature in setOf(Feature.HOME_FEED, Feature.EXPLORE)
+            val shouldExit = decision is Decision.Block && !partialOnly
+            if (!shouldExit) { exits.reset(); exitFailed = false }
             // The large cover owns the whole app region; do not mount another
             // tab marker above it merely because Instagram still exposes its tabs.
             val planned = if (decision == Decision.Allow || partialFeed) candidates else emptyList()
@@ -350,7 +359,11 @@ class FeedometerService : AccessibilityService() {
             withContext(Dispatchers.Main) {
                 if (g != generation.get()) hideCovers()
                 else {
-                    if (decision == Decision.Allow || partialFeed || (leavingHome && decision is Decision.Block && decision.feature == Feature.HOME_FEED)) overlay.hide()
+                    if (shouldExit && decision is Decision.Block) {
+                        overlay.hide()
+                        val action = exits.next("$pkg:${decision.feature}:${decision.ruleIds.sorted()}", decision.feature == null && decision.reason != Reason.WEBSITE, now.elapsedMillis)
+                        if (action != null) exitFailed = !performGlobalAction(if (action == ExitAction.HOME) GLOBAL_ACTION_HOME else GLOBAL_ACTION_BACK)
+                    } else if (decision == Decision.Allow || partialOnly || partialFeed || (leavingHome && decision is Decision.Block && decision.feature == Feature.HOME_FEED)) overlay.hide()
                     else overlay.show(region, decision)
                     partialOverlays.show(planned)
                 }
@@ -358,9 +371,9 @@ class FeedometerService : AccessibilityService() {
             // Accounting of the block occurrence and debug export must not delay
             // the visual response. Budget usage was still persisted/read before evaluation.
             if (newlyBlocked) repository.event(Scope(pkg), now.wall, zone, blocked = 1)
-            try { diagnostics.observe(window, current, decision, region.takeUnless { decision == Decision.Allow || partialFeed }, planned) }
+            try { diagnostics.observe(window, current, decision, region.takeUnless { decision == Decision.Allow || partialOnly || shouldExit || partialFeed }, planned) }
             catch (_: Exception) { }
-            repository.health.value = ServiceHealth(connected = true, error = if (parsed.any { it.isFailure }) "configuration" else null, lastObservationElapsed = now.elapsedMillis,
+            repository.health.value = ServiceHealth(connected = true, error = if (parsed.any { it.isFailure }) "configuration" else if (exitFailed) "navigation" else null, lastObservationElapsed = now.elapsedMillis,
                 activePackage = pkg, blockedRuleIds = (decision as? Decision.Block)?.ruleIds.orEmpty())
         } finally { root.recycle() }
     }

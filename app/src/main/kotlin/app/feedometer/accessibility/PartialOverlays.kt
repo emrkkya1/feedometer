@@ -68,11 +68,13 @@ class PartialOverlays(private val service: AccessibilityService) {
         isClickable = true
         isFocusable = false
         setOnTouchListener { _, _ -> true }
-        if (kind != PartialCoverKind.HOME_FEED) {
+        if (kind in setOf(PartialCoverKind.REELS_BUTTON, PartialCoverKind.SHORTS_BUTTON)) {
             // Instagram 459's dark floating navigation surface was measured on the
             // consented device: RGB(26,28,31), not pure black. No runtime screenshots.
             background = GradientDrawable().apply {
-                setColor(if (dark) BrandIdentity.Charcoal else Color.WHITE)
+                setColor(if (kind == PartialCoverKind.SHORTS_BUTTON) {
+                    if (dark) 0xFF363636.toInt() else 0xFFF2F2F2.toInt()
+                } else if (dark) BrandIdentity.Charcoal else Color.WHITE)
                 cornerRadius = dp(30).toFloat()
             }
             contentDescription = service.getString(if (kind == PartialCoverKind.SHORTS_BUTTON) R.string.shorts_button_covered else R.string.reels_button_covered)
@@ -87,7 +89,7 @@ class PartialOverlays(private val service: AccessibilityService) {
                 cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, bottomRadius, bottomRadius, bottomRadius, bottomRadius)
             }, 0, 0, 0, dp(8))
             setPadding(0, 0, 0, dp(8))
-            contentDescription = service.getString(R.string.home_feed_covered)
+            contentDescription = service.getString(if (kind == PartialCoverKind.EXPLORE_GRID) R.string.explore_covered else R.string.home_feed_covered)
             addView(LinearLayout(service).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(22), dp(24), dp(22), dp(24))
@@ -95,12 +97,12 @@ class PartialOverlays(private val service: AccessibilityService) {
                 addView(BrandIdentity.wordmarkView(service, if (dark) BrandIdentity.Cyan else BrandIdentity.CyanOnLight),
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { bottomMargin = dp(22) })
                 addView(TextView(service).apply {
-                    text = service.getString(R.string.feed_paused); textSize = 20f; gravity = Gravity.CENTER
+                    text = service.getString(if (kind == PartialCoverKind.EXPLORE_GRID) R.string.explore_paused else R.string.feed_paused); textSize = 20f; gravity = Gravity.CENTER
                     setTextColor(if (dark) 0xFFE4E7EB.toInt() else 0xFF202528.toInt())
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 })
                 addView(TextView(service).apply {
-                    text = service.getString(R.string.feed_paused_hint); textSize = 14f; gravity = Gravity.CENTER
+                    text = service.getString(if (kind == PartialCoverKind.EXPLORE_GRID) R.string.explore_paused_hint else R.string.feed_paused_hint); textSize = 14f; gravity = Gravity.CENTER
                     setPadding(0, dp(10), 0, 0)
                     setTextColor(if (dark) 0xFFBBC3CA.toInt() else 0xFF536065.toInt())
                 })

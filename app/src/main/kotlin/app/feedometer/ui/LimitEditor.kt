@@ -32,7 +32,7 @@ import app.feedometer.ui.components.FmSegments
 
 internal fun isSimpleLimit(r: RuleEntity): Boolean = when (r.feature?.let(Feature::valueOf)) {
     null -> r.mode in setOf(Mode.BLOCK.name, Mode.DAILY_TIME.name)
-    Feature.HOME_FEED, Feature.REELS_TAB -> r.packageName == Packages.INSTAGRAM && r.mode == Mode.BLOCK.name
+    Feature.HOME_FEED, Feature.REELS_TAB, Feature.EXPLORE -> r.packageName == Packages.INSTAGRAM && r.mode == Mode.BLOCK.name
     Feature.REEL_VIEWER -> r.packageName == Packages.INSTAGRAM && r.mode in setOf(Mode.BLOCK.name, Mode.DAILY_ITEMS.name, Mode.SESSION_ITEMS.name)
     Feature.SHORTS_TAB, Feature.SHORTS_PLAYER -> r.packageName == Packages.YOUTUBE && r.mode == Mode.BLOCK.name
     else -> false
@@ -50,6 +50,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
     var timed by rememberSaveable { mutableStateOf(if (existing.isEmpty()) true else has(null, Mode.DAILY_TIME)) }
     var minutes by rememberSaveable { mutableStateOf((existing.find { it.feature == null && it.mode == Mode.DAILY_TIME.name }?.limit?.div(60_000) ?: 30).toString()) }
     var feed by rememberSaveable { mutableStateOf(has(Feature.HOME_FEED, Mode.BLOCK)) }
+    var explore by rememberSaveable { mutableStateOf(has(Feature.EXPLORE, Mode.BLOCK)) }
     var nav by rememberSaveable { mutableStateOf(has(Feature.REELS_TAB, Mode.BLOCK)) }
     var all by rememberSaveable { mutableStateOf(has(Feature.REEL_VIEWER, Mode.BLOCK)) }
     var counted by rememberSaveable { mutableStateOf(countRule != null) }
@@ -62,7 +63,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
     val youtube = pkg == Packages.YOUTUBE
     var shorts by rememberSaveable { mutableStateOf(has(Feature.SHORTS_PLAYER, Mode.BLOCK)) }
     var shortsNav by rememberSaveable { mutableStateOf(has(Feature.SHORTS_TAB, Mode.BLOCK)) }
-    val valid = pkg.isNotEmpty() && (whole || (timed && (minutes.toLongOrNull() ?: 0) in 1..100_000) || (instagram && (feed || nav || all || counted)) || (youtube && (shorts || shortsNav))) &&
+    val valid = pkg.isNotEmpty() && (whole || (timed && (minutes.toLongOrNull() ?: 0) in 1..100_000) || (instagram && (feed || explore || nav || all || counted)) || (youtube && (shorts || shortsNav))) &&
         (whole || !timed || (minutes.toLongOrNull() ?: 0) in 1..100_000) &&
         (whole || !instagram || !counted || (count.toLongOrNull() ?: 0) in 1..100_000)
 
@@ -82,6 +83,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
                         if (timed) add(null, Mode.DAILY_TIME, minutes.toLong() * 60_000)
                         if (instagram) {
                             if (feed) add(Feature.HOME_FEED, Mode.BLOCK)
+                            if (explore) add(Feature.EXPLORE, Mode.BLOCK)
                             if (nav) add(Feature.REELS_TAB, Mode.BLOCK)
                             if (all) add(Feature.REEL_VIEWER, Mode.BLOCK, exemptDm = dm)
                             if (counted) add(Feature.REEL_VIEWER, if (daily) Mode.DAILY_ITEMS else Mode.SESSION_ITEMS, count.toLong(), dm)
@@ -105,7 +107,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
                     if (!instagram) SettingSwitch(stringResource(R.string.block_whole_app), whole, pkg.isNotEmpty()) { whole = it }
                     SettingSwitch(stringResource(R.string.daily_time), timed, pkg.isNotEmpty() && !whole) { timed = it }
                     if (timed && !whole) FmTextField(minutes, { minutes = it.filter(Char::isDigit).take(6) }, label = stringResource(R.string.limit_minutes), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    if (timed && !whole && (instagram && (feed || nav || all || counted) || youtube && (shorts || shortsNav)))
+                    if (timed && !whole && (instagram && (feed || explore || nav || all || counted) || youtube && (shorts || shortsNav)))
                         Text(stringResource(R.string.allowance_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { advanced = true }, enabled = instagram || youtube, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                         Icon(painterResource(UiIcons.Rules), null); Spacer(Modifier.width(10.dp)); Text(stringResource(R.string.advanced_settings))
@@ -115,7 +117,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
         }
     }
     if (picker) AppPicker(apps, dismiss = { picker = false }) { app ->
-        if (pkg != app.packageName) { whole = false; feed = false; nav = false; all = false; counted = false; dm = false; shorts = false; shortsNav = false }
+        if (pkg != app.packageName) { whole = false; feed = false; explore = false; nav = false; all = false; counted = false; dm = false; shorts = false; shortsNav = false }
         pkg = app.packageName; picker = false
     }
     if (advanced) ModalBottomSheet(onDismissRequest = { advanced = false }) {
@@ -128,6 +130,7 @@ internal fun LimitEditor(apps: List<InstalledApp>, existing: List<RuleEntity>, i
             }
             if (instagram) {
             SettingSwitch(stringResource(R.string.block_feed), feed, !whole) { feed = it }
+            SettingSwitch(stringResource(R.string.block_explore), explore, !whole) { explore = it }
             SettingSwitch(stringResource(R.string.block_reels_nav), nav, !whole) { nav = it }
             SettingSwitch(stringResource(R.string.block_all_reels), all, !whole) { all = it; if (it) counted = false }
             SettingSwitch(stringResource(R.string.reels_count_limit), counted, !whole) { counted = it; if (it) all = false }

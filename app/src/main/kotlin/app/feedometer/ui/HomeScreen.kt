@@ -44,7 +44,8 @@ private val DistributionColors = listOf(Color(0xFF16A6BC), Color(0xFFB178E8), Co
 internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: List<InstalledApp>, groups: List<RuleGroupWithLimits>,
     health: ServiceHealth, enabled: Boolean, elapsed: Long, boot: String, setup: () -> Unit, create: () -> Unit,
     edit: (RuleGroupWithLimits) -> Unit, toggle: (RuleGroupEntity, Boolean) -> Unit,
-    pause: (RuleGroupEntity, Boolean) -> Unit, delete: (RuleGroupEntity) -> Unit) {
+    pause: (RuleGroupEntity, Boolean) -> Unit, delete: (RuleGroupEntity) -> Unit,
+    editsLocked: Boolean = false, togglesLocked: Boolean = false) {
     val context = LocalContext.current
     val now = ZonedDateTime.now()
     val today = history.filter { it.day == now.toLocalDate().toString() && it.feature.isEmpty() }
@@ -53,6 +54,7 @@ internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: Li
     } }.thenBy { it.group.title.lowercase() }.thenBy { it.group.id })
     var deleting by remember { mutableStateOf<RuleGroupEntity?>(null) }
     LazyColumn(modifier, contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (editsLocked || togglesLocked) item { Text(stringResource(R.string.strict_change_locked), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
         if (!health.connected || health.error != null) item {
             TextButton(onClick = setup, contentPadding = PaddingValues(0.dp)) {
                 Icon(painterResource(UiIcons.Info), null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
@@ -63,7 +65,7 @@ internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: Li
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.rules), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                IconButton(onClick = create) { Icon(painterResource(UiIcons.Add), stringResource(R.string.new_rule)) }
+                IconButton(onClick = create, enabled = !editsLocked) { Icon(painterResource(UiIcons.Add), stringResource(R.string.new_rule)) }
             }
         }
         if (groups.isEmpty()) item { Text(stringResource(R.string.no_rules_yet), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -71,7 +73,7 @@ internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: Li
             val g = bundle.group
             val state = groupState(g, elapsed, boot, now)
             var menu by remember { mutableStateOf(false) }
-            Surface(onClick = { edit(bundle) }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+            Surface(onClick = { edit(bundle) }, enabled = !editsLocked, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         RuleIcon(g.iconKey, Modifier.size(36.dp))
@@ -79,13 +81,13 @@ internal fun HomeScreen(modifier: Modifier, history: List<UsageEntity>, apps: Li
                             Text(g.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(stringResource(state), style = MaterialTheme.typography.labelSmall, color = if (state == R.string.rule_active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(g.enabled, { toggle(g, it) }, modifier = Modifier.semantics { contentDescription = context.getString(R.string.enabled_rule) + ": " + g.title })
+                        Switch(g.enabled, { toggle(g, it) }, enabled = !togglesLocked, modifier = Modifier.semantics { contentDescription = context.getString(R.string.enabled_rule) + ": " + g.title })
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(painterResource(UiIcons.More), stringResource(R.string.rule_options)) }
                             DropdownMenu(menu, { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = { menu = false; edit(bundle) })
-                                DropdownMenuItem(text = { Text(stringResource(if (state == R.string.paused) R.string.resume else R.string.pause_15)) }, onClick = { menu = false; pause(g, state == R.string.paused) })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { menu = false; deleting = g })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, enabled = !editsLocked, onClick = { menu = false; edit(bundle) })
+                                DropdownMenuItem(text = { Text(stringResource(if (state == R.string.paused) R.string.resume else R.string.pause_15)) }, enabled = !togglesLocked, onClick = { menu = false; pause(g, state == R.string.paused) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, enabled = !editsLocked, onClick = { menu = false; deleting = g })
                             }
                         }
                     }

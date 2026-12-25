@@ -4,7 +4,7 @@ import app.feedometer.core.model.Bounds
 import app.feedometer.core.model.UiNode
 import app.feedometer.core.model.WindowSnapshot
 
-data class VisibleNode(val id: String?, val bounds: Bounds, val selectedPath: Boolean)
+data class VisibleNode(val id: String?, val bounds: Bounds, val selectedPath: Boolean, val focused: Boolean = false)
 
 /** Bounded independently of tree shape; descendants inherit clipping and selection. */
 object VisibleTree {
@@ -31,7 +31,7 @@ object VisibleTree {
                     else -> null
                 }
             }
-            result += VisibleNode(resource, bounds, selected || selectedChild)
+            result += VisibleNode(resource, bounds, selected || selectedChild, node.focused)
             for (child in node.children) {
                 if (visited >= MAX_NODES) break
                 visit(child, bounds, depth + 1, selected)
